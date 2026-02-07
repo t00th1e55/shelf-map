@@ -1,0 +1,202 @@
+import React, { createContext, useContext, useReducer, useEffect, useCallback } from 'react';
+import type { AppState, InventoryItem, Shelf, UserRole } from '../types';
+import { initialInventory, initialShelves, saveState, loadState, resetToDemo } from './mockData';
+
+type Action =
+  | { type: 'SET_INVENTORY'; payload: InventoryItem[] }
+  | { type: 'SET_SHELVES'; payload: Shelf[] }
+  | { type: 'SELECT_SHELF'; payload: string | null }
+  | { type: 'SET_ROLE'; payload: UserRole }
+  | { type: 'SET_QUICK_MOVE'; payload: boolean }
+  | { type: 'SET_SEARCH'; payload: string }
+  | { type: 'SET_HIGHLIGHTED_SHELVES'; payload: string[] }
+  | { type: 'SET_HIGHLIGHTED_SLOT'; payload: { shelfId: string; layerId: string; slotIndex: number } | null }
+  | { type: 'ADD_SHELF'; payload: Shelf }
+  | { type: 'UPDATE_SHELF'; payload: Shelf }
+  | { type: 'DELETE_SHELF'; payload: string }
+  | { type: 'MOVE_TO_PENDING'; payload: { shelfId: string; itemId: string; quantity: number } }
+  | { type: 'MOVE_TO_SLOT'; payload: { shelfId: string; layerId: string; slotIndex: number; itemId: string; quantity: number } }
+  | { type: 'REMOVE_FROM_SLOT'; payload: { shelfId: string; layerId: string; slotIndex: number } }
+  | { type: 'UPDATE_INVENTORY_QUANTITY'; payload: { itemId: string; delta: number } }
+  | { type: 'RESET_DEMO' }
+  | { type: 'LOAD_STATE'; payload: Partial<AppState> };
+
+const defaultState: AppState = {
+  inventory: initialInventory,
+  shelves: initialShelves,
+  selectedShelfId: null,
+  userRole: 'admin',
+  quickMove: false,
+  searchQuery: '',
+  highlightedShelves: [],
+  highlightedSlot: null,
+};
+
+function appReducer(state: AppState, action: Action): AppState {
+  switch (action.type) {
+    case 'SET_INVENTORY':
+      return { ...state, inventory: action.payload };
+    case 'SET_SHELVES':
+      return { ...state, shelves: action.payload };
+    case 'SELECT_SHELF':
+      return { ...state, selectedShelfId: action.payload };
+    case 'SET_ROLE':
+      return { ...state, userRole: action.payload };
+    case 'SET_QUICK_MOVE':
+      return { ...state, quickMove: action.payload };
+    case 'SET_SEARCH':
+      return { ...state, searchQuery: action.payload };
+    case 'SET_HIGHLIGHTED_SHELVES':
+      return { ...state, highlightedShelves: action.payload };
+    case 'SET_HIGHLIGHTED_SLOT':
+      return { ...state, highlightedSlot: action.payload };
+    case 'ADD_SHELF':
+      return { ...state, shelves: [...state.shelves, action.payload] };
+    case 'UPDATE_SHELF':
+      return {
+        ...state,
+        shelves: state.shelves.map((s) => (s.id === action.payload.id ? action.payload : s)),
+      };
+    case 'DELETE_SHELF':
+      return {
+        ...state,
+        shelves: state.shelves.filter((s) => s.id !== action.payload),
+        selectedShelfId: state.selectedShelfId === action.payload ? null : state.selectedShelfId,
+      };
+    case 'MOVE_TO_PENDING': {
+      const { shelfId, itemId, quantity } = action.payload;
+      return {
+        ...state,
+        shelves: state.shelves.map((s) =>
+          s.id === shelfId
+            ? {
+                ...s,
+                pendingItems: [...s.pendingItems, { itemId, quantity }],
+              }
+            : s
+        ),
+        inventory: state.inventory.map((item) =>
+          item.id === itemId ? { ...item, quantity: item.quantity - quantity } : item
+        ),
+      };
+    }
+    case 'MOVE_TO_SLOT': {
+      const { shelfId, layerId, slotIndex, itemId, quantity } = action.payload;
+      return {
+        ...state,
+        shelves: state.shelves.map((s) =>
+          s.id === shelfId
+            ? {
+                ...s,
+                pendingItems: s.pendingItems.filter((p) => p.itemId !== itemId),
+                layersData: s.layersData.map((l) =>
+                  l.id === layerId
+                    ? {
+                        ...l,
+                        slots: l.slots.map((slot, idx) =>
+                          idx === slotIndex ? { itemId, quantity } : slot
+                        ),
+                      }
+                    : l
+                ),
+              }
+            : s
+        ),
+      };
+    }
+    case 'REMOVE_FROM_SLOT': {
+      const { shelfId, layerId, slotIndex } = action.payload;
+      const shelf = state.shelves.find((s) => s.id === shelfId);
+      const layer = shelf?.layersData.find((l) => l.id === layerId);
+      const slot = layer?.slots[slotIndex];
+      
+      if (!slot || !slot.itemId) return state;
+
+      return {
+        ...state,
+        shelves: state.shelves.map((s) =>
+          s.id === shelfId
+            ? {
+                ...s,
+                layersData: s.layersData.map((l) =>
+                  l.id === layerId
+                    ? {
+                        ...l,
+                        slots: l.slots.map((sl, idx) =>
+                          idx === slotIndex ? { itemId: null, quantity: 0 } : sl
+                        ),
+                      }
+                    : l
+                ),
+              }
+            : s
+        ),
+        inventory: state.inventory.map((item) =>
+          item.id === slot.itemId ? { ...item, quantity: item.quantity + slot.quantity } : item
+        ),
+      };
+    }
+    case 'UPDATE_INVENTORY_QUANTITY':
+      return {
+        ...state,
+        inventory: state.inventory.map((item) =>
+          item.id === action.payload.itemId
+            ? { ...item, quantity: Math.max(0, item.quantity + action.payload.delta) }
+            : item
+        ),
+      };
+    case 'RESET_DEMO': {
+      const demoData = resetToDemo();
+      return {
+        ...defaultState,
+        inventory: demoData.inventory,
+        shelves: demoData.shelves,
+      };
+    }
+    case 'LOAD_STATE':
+      return { ...state, ...action.payload };
+    default:
+      return state;
+  }
+}
+
+interface AppContextType {
+  state: AppState;
+  dispatch: React.Dispatch<Action>;
+  resetDemo: () => void;
+}
+
+const AppContext = createContext<AppContextType | undefined>(undefined);
+
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [state, dispatch] = useReducer(appReducer, defaultState);
+
+  useEffect(() => {
+    const saved = loadState();
+    if (saved) {
+      dispatch({ type: 'LOAD_STATE', payload: saved });
+    }
+  }, []);
+
+  useEffect(() => {
+    saveState({ inventory: state.inventory, shelves: state.shelves });
+  }, [state.inventory, state.shelves]);
+
+  const resetDemo = useCallback(() => {
+    dispatch({ type: 'RESET_DEMO' });
+  }, []);
+
+  return (
+    <AppContext.Provider value={{ state, dispatch, resetDemo }}>
+      {children}
+    </AppContext.Provider>
+  );
+}
+
+export function useApp() {
+  const context = useContext(AppContext);
+  if (!context) {
+    throw new Error('useApp must be used within AppProvider');
+  }
+  return context;
+}
