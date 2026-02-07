@@ -74,7 +74,7 @@ function SlotCell({
       }}
       className={`relative aspect-square rounded-lg border-2 p-0.5 transition-all ${
         isHighlighted
-          ? 'animate-pulse border-yellow-400 bg-yellow-50 ring-2 ring-yellow-200'
+          ? 'animate-search-pulse border-red-500 bg-red-50 shadow-lg shadow-red-300 ring-4 ring-red-300'
           : slot.itemId
           ? 'border-blue-300 bg-blue-50'
           : 'border-gray-200 bg-gray-50'

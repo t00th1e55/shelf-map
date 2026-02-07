@@ -8,12 +8,34 @@ export function SearchBar() {
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
+  // Get all item names that exist on shelves (in slots or pending items)
+  const shelfItemNames = new Set<string>();
+  for (const shelf of state.shelves) {
+    // Check slots in all layers
+    for (const layer of shelf.layersData) {
+      for (const slot of layer.slots) {
+        if (slot.itemId) {
+          const item = state.inventory.find((i) => i.id === slot.itemId);
+          if (item) shelfItemNames.add(item.name);
+        }
+      }
+    }
+    // Check pending items
+    for (const pending of shelf.pendingItems) {
+      const item = state.inventory.find((i) => i.id === pending.itemId);
+      if (item) shelfItemNames.add(item.name);
+    }
+  }
+
+  // Combine inventory items (qty > 0) with items on shelves
   const inventoryNames = state.inventory
     .filter((item) => item.quantity > 0)
     .map((item) => item.name);
 
+  const allSearchableNames = Array.from(new Set([...inventoryNames, ...shelfItemNames]));
+
   const suggestions = state.searchQuery
-    ? inventoryNames.filter((name) =>
+    ? allSearchableNames.filter((name) =>
         name.toLowerCase().includes(state.searchQuery.toLowerCase())
       )
     : [];
@@ -65,6 +87,7 @@ export function SearchBar() {
 
       if (matchingShelves.length === 1 && foundSlot) {
         dispatch({ type: 'SELECT_SHELF', payload: foundSlot.shelfId });
+        dispatch({ type: 'SET_HIGHLIGHTED_SHELVES', payload: matchingShelves });
         dispatch({ type: 'SET_HIGHLIGHTED_SLOT', payload: foundSlot });
       } else if (matchingShelves.length > 0) {
         dispatch({ type: 'SET_HIGHLIGHTED_SHELVES', payload: matchingShelves });

@@ -247,10 +247,10 @@ function ShelfCard({
         if (!isDragging) onClick();
       }}
       className={`absolute cursor-move rounded-lg border-2 p-2 shadow-md transition-all ${
-        isSelected
+        isHighlighted
+          ? 'animate-search-pulse border-red-500 bg-red-50 shadow-lg shadow-red-300 ring-4 ring-red-300'
+          : isSelected
           ? 'border-blue-500 ring-2 ring-blue-200'
-          : isHighlighted
-          ? 'animate-pulse border-yellow-400 ring-2 ring-yellow-200'
           : 'border-gray-300'
       } ${isOver ? 'ring-4 ring-green-300' : ''} ${isDragging ? 'opacity-50' : ''}`}
       style={{
