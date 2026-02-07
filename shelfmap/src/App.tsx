@@ -12,7 +12,7 @@ import { Shield, Eye, RotateCcw } from 'lucide-react';
 import { AppProvider, useApp } from './store/AppContext';
 import { SearchBar } from './components/SearchBar';
 import { InventorySidebar } from './components/InventorySidebar';
-import { TopView, GRID_SIZE, CELL_SIZE } from './components/TopView';
+import { TopView, CELL_SIZE } from './components/TopView';
 import { FrontView } from './components/FrontView';
 import { QuantityDialog } from './components/QuantityDialog';
 import type { InventoryItem, Shelf } from './types';
@@ -132,8 +132,8 @@ function AppContent() {
         // Calculate new position based on delta movement
         const x = Math.round((event.delta.x + shelf.position.x * CELL_SIZE) / CELL_SIZE);
         const y = Math.round((event.delta.y + shelf.position.y * CELL_SIZE) / CELL_SIZE);
-        const clampedX = Math.max(0, Math.min(GRID_SIZE - shelf.width, x));
-        const clampedY = Math.max(0, Math.min(GRID_SIZE - shelf.depth, y));
+        const clampedX = Math.max(0, Math.min(state.gridSize.x - shelf.width, x));
+        const clampedY = Math.max(0, Math.min(state.gridSize.y - shelf.depth, y));
         
         dispatch({
           type: 'UPDATE_SHELF',

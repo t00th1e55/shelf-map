@@ -30,6 +30,11 @@ export interface Shelf {
 
 export type UserRole = 'admin' | 'viewer';
 
+export interface GridSize {
+  x: number;
+  y: number;
+}
+
 export interface AppState {
   inventory: InventoryItem[];
   shelves: Shelf[];
@@ -39,4 +44,5 @@ export interface AppState {
   searchQuery: string;
   highlightedShelves: string[];
   highlightedSlots: { shelfId: string; layerId: string; slotIndex: number }[];
+  gridSize: GridSize;
 }

@@ -3,9 +3,10 @@ import { useDraggable, useDroppable, useDndMonitor } from '@dnd-kit/core';
 import { Plus, Box, Trash2, Edit2, Move, RotateCw, AlertTriangle } from 'lucide-react';
 import { useApp } from '../store/AppContext';
 import { QuantityDialog } from './QuantityDialog';
+import { GridSizeControl } from './GridSizeControl';
+import { Snackbar } from './Snackbar';
 import type { InventoryItem, Shelf } from '../types';
 
-export const GRID_SIZE = 12;
 export const CELL_SIZE = 60;
 
 interface DragPreviewState {
@@ -73,9 +74,11 @@ function AlertDialog({ isOpen, title, message, onClose }: AlertDialogProps) {
 
 function GridArea({ onGridClick, onShelfSelect }: { onGridClick?: () => void; onShelfSelect?: () => void }) {
   const { state, dispatch } = useApp();
+  const { gridSize, shelves, userRole, selectedShelfId, highlightedShelves } = state;
+  
   const { isOver, setNodeRef } = useDroppable({
     id: 'grid-background',
-    disabled: state.userRole === 'viewer',
+    disabled: userRole === 'viewer',
   });
 
   const [dragPreview, setDragPreview] = useState<DragPreviewState>({
@@ -95,10 +98,13 @@ function GridArea({ onGridClick, onShelfSelect }: { onGridClick?: () => void; on
       if (activeId.startsWith('move-shelf-')) {
         const shelf = event.active.data.current?.shelf;
         if (shelf) {
-          const rawX = shelf.position.x * CELL_SIZE + event.delta.x;
-          const rawY = shelf.position.y * CELL_SIZE + event.delta.y;
-          const snappedX = Math.round(rawX / CELL_SIZE) * CELL_SIZE;
-          const snappedY = Math.round(rawY / CELL_SIZE) * CELL_SIZE;
+          // Calculate new position based on delta movement
+          const x = Math.round((event.delta.x + shelf.position.x * CELL_SIZE) / CELL_SIZE);
+          const y = Math.round((event.delta.y + shelf.position.y * CELL_SIZE) / CELL_SIZE);
+          const clampedX = Math.max(0, Math.min(gridSize.x - shelf.width, x));
+          const clampedY = Math.max(0, Math.min(gridSize.y - shelf.depth, y));
+          const snappedX = clampedX * CELL_SIZE;
+          const snappedY = clampedY * CELL_SIZE;
           
           setDragPreview({
             isDragging: true,
@@ -111,7 +117,7 @@ function GridArea({ onGridClick, onShelfSelect }: { onGridClick?: () => void; on
           });
         }
       }
-    }, []),
+    }, [gridSize.x, gridSize.y]),
     onDragEnd: useCallback(() => {
       setDragPreview((prev) => ({ ...prev, isDragging: false }));
     }, []),
@@ -125,22 +131,26 @@ function GridArea({ onGridClick, onShelfSelect }: { onGridClick?: () => void; on
     onShelfSelect?.();
   };
 
+  // Generate dynamic axis labels based on gridSize
+  const xAxisLabels = Array.from({ length: gridSize.x }, (_, i) => i + 1);
+  const yAxisLabels = Array.from({ length: gridSize.y }, (_, i) => i + 1);
+
   return (
-    <div className="relative mx-auto" style={{ width: (GRID_SIZE + 1) * CELL_SIZE }}>
+    <div className="relative mx-auto" style={{ width: (gridSize.x + 1) * CELL_SIZE }}>
       {/* Y-Axis Labels (Left) */}
       <div className="absolute -left-8 top-0 flex flex-col">
-        {Array.from({ length: GRID_SIZE }, (_, i) => (
-          <div key={i} className="flex items-center justify-center text-xs text-gray-500" style={{ height: CELL_SIZE }}>
-            {i + 1}
+        {yAxisLabels.map((label) => (
+          <div key={label} className="flex items-center justify-center text-xs text-gray-500" style={{ height: CELL_SIZE }}>
+            {label}
           </div>
         ))}
       </div>
 
       {/* X-Axis Labels (Top) */}
       <div className="absolute -top-6 left-0 flex">
-        {Array.from({ length: GRID_SIZE }, (_, i) => (
-          <div key={i} className="flex items-center justify-center text-xs text-gray-500" style={{ width: CELL_SIZE }}>
-            {i + 1}
+        {xAxisLabels.map((label) => (
+          <div key={label} className="flex items-center justify-center text-xs text-gray-500" style={{ width: CELL_SIZE }}>
+            {label}
           </div>
         ))}
       </div>
@@ -156,8 +166,8 @@ function GridArea({ onGridClick, onShelfSelect }: { onGridClick?: () => void; on
         }}
         className={`relative rounded-lg bg-white shadow-lg ${isOver ? 'ring-4 ring-blue-300' : ''}`}
         style={{
-          width: GRID_SIZE * CELL_SIZE,
-          height: GRID_SIZE * CELL_SIZE,
+          width: gridSize.x * CELL_SIZE,
+          height: gridSize.y * CELL_SIZE,
           backgroundImage: `
             linear-gradient(to right, #e5e7eb 1px, transparent 1px),
             linear-gradient(to bottom, #e5e7eb 1px, transparent 1px)
@@ -189,12 +199,12 @@ function GridArea({ onGridClick, onShelfSelect }: { onGridClick?: () => void; on
         )}
 
         {/* Shelves */}
-        {state.shelves.map((shelf) => (
+        {shelves.map((shelf) => (
           <ShelfCard
             key={shelf.id}
             shelf={shelf}
-            isHighlighted={state.highlightedShelves.includes(shelf.id)}
-            isSelected={state.selectedShelfId === shelf.id}
+            isHighlighted={highlightedShelves.includes(shelf.id)}
+            isSelected={selectedShelfId === shelf.id}
             onClick={() => handleShelfClick(shelf.id)}
           />
         ))}
@@ -467,6 +477,10 @@ export function TopView({ onGridClick, onShelfSelect }: { onGridClick?: () => vo
     title: '',
     message: '',
   });
+  const [snackbar, setSnackbar] = useState<{ isOpen: boolean; message: string }>({
+    isOpen: false,
+    message: '',
+  });
   const [editingShelf, setEditingShelf] = useState<Shelf | null>(null);
   const [originalShelf, setOriginalShelf] = useState<Shelf | null>(null);
   const [showEditor, setShowEditor] = useState(false);
@@ -549,8 +563,8 @@ export function TopView({ onGridClick, onShelfSelect }: { onGridClick?: () => vo
     const newDepth = shelf.width;
     
     // Check bounds and adjust position if needed
-    const maxX = GRID_SIZE - newWidth;
-    const maxY = GRID_SIZE - newDepth;
+    const maxX = state.gridSize.x - newWidth;
+    const maxY = state.gridSize.y - newDepth;
     const newX = Math.min(shelf.position.x, maxX);
     const newY = Math.min(shelf.position.y, maxY);
     
@@ -573,6 +587,7 @@ export function TopView({ onGridClick, onShelfSelect }: { onGridClick?: () => vo
         <div className="flex items-center gap-2">
           <Box className="h-5 w-5 text-gray-600" />
           <h2 className="font-semibold text-gray-800">Floor Plan</h2>
+          <GridSizeControl onValidationError={(message) => setSnackbar({ isOpen: true, message })} />
         </div>
         {state.userRole === 'admin' && (
           <div className="flex gap-2">
@@ -642,6 +657,12 @@ export function TopView({ onGridClick, onShelfSelect }: { onGridClick?: () => vo
         }}
         onSave={handleSaveShelf}
         onValidationError={(title, message) => setAlert({ isOpen: true, title, message })}
+      />
+
+      <Snackbar
+        isOpen={snackbar.isOpen}
+        message={snackbar.message}
+        onClose={() => setSnackbar({ ...snackbar, isOpen: false })}
       />
     </div>
   );

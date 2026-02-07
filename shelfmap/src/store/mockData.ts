@@ -1,4 +1,6 @@
-import type { InventoryItem, Shelf } from '../types';
+import type { InventoryItem, Shelf, GridSize } from '../types';
+
+export const DEFAULT_GRID_SIZE: GridSize = { x: 12, y: 12 };
 
 export const initialInventory: InventoryItem[] = [
   { id: 'inv-1', name: 'Screwdriver', quantity: 50, icon: 'Wrench' },
@@ -65,11 +67,17 @@ export const initialShelves: Shelf[] = [
 
 const STORAGE_KEY = 'shelfmap-state';
 
-export const saveState = (state: { inventory: InventoryItem[]; shelves: Shelf[] }) => {
+interface SavedState {
+  inventory: InventoryItem[];
+  shelves: Shelf[];
+  gridSize?: GridSize;
+}
+
+export const saveState = (state: SavedState) => {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 };
 
-export const loadState = () => {
+export const loadState = (): SavedState | null => {
   const saved = localStorage.getItem(STORAGE_KEY);
   if (saved) {
     try {
@@ -86,5 +94,6 @@ export const resetToDemo = () => {
   return {
     inventory: [...initialInventory],
     shelves: JSON.parse(JSON.stringify(initialShelves)),
+    gridSize: DEFAULT_GRID_SIZE,
   };
 };

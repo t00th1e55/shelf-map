@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useReducer, useEffect, useCallback } from 'react';
-import type { AppState, InventoryItem, Shelf, UserRole } from '../types';
+import type { AppState, InventoryItem, Shelf, UserRole, GridSize } from '../types';
 import { initialInventory, initialShelves, saveState, loadState, resetToDemo } from './mockData';
 
 type Action =
@@ -11,6 +11,7 @@ type Action =
   | { type: 'SET_SEARCH'; payload: string }
   | { type: 'SET_HIGHLIGHTED_SHELVES'; payload: string[] }
   | { type: 'SET_HIGHLIGHTED_SLOTS'; payload: { shelfId: string; layerId: string; slotIndex: number }[] }
+  | { type: 'SET_GRID_SIZE'; payload: GridSize }
   | { type: 'ADD_SHELF'; payload: Shelf }
   | { type: 'UPDATE_SHELF'; payload: Shelf }
   | { type: 'DELETE_SHELF'; payload: string }
@@ -30,6 +31,7 @@ const defaultState: AppState = {
   searchQuery: '',
   highlightedShelves: [],
   highlightedSlots: [],
+  gridSize: { x: 12, y: 12 },
 };
 
 function appReducer(state: AppState, action: Action): AppState {
@@ -50,6 +52,8 @@ function appReducer(state: AppState, action: Action): AppState {
       return { ...state, highlightedShelves: action.payload };
     case 'SET_HIGHLIGHTED_SLOTS':
       return { ...state, highlightedSlots: action.payload };
+    case 'SET_GRID_SIZE':
+      return { ...state, gridSize: action.payload };
     case 'ADD_SHELF':
       return { ...state, shelves: [...state.shelves, action.payload] };
     case 'UPDATE_SHELF': {
@@ -266,8 +270,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    saveState({ inventory: state.inventory, shelves: state.shelves });
-  }, [state.inventory, state.shelves]);
+    saveState({ inventory: state.inventory, shelves: state.shelves, gridSize: state.gridSize });
+  }, [state.inventory, state.shelves, state.gridSize]);
 
   const resetDemo = useCallback(() => {
     dispatch({ type: 'RESET_DEMO' });
