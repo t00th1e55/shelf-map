@@ -24,7 +24,11 @@ React-based web application for warehouse/inventory management with visual floor
 
 ### 2. Top-View (Floor Plan)
 
-- 12x12 grid system with numbered axes (1-12)
+- **Dynamic Grid Size**: Customizable X×Y grid (default 12×12, range 5-50)
+  - Numeric up-down controls for X (columns) and Y (rows) axes next to "Floor Plan" title
+  - Grid expands rightward for X, downward for Y (Excel-like behavior)
+  - Validation prevents reducing size if shelves would be cut off
+  - Snackbar notification for non-blocking error feedback
 - **Shelf Management**:
   - Add new shelves (with editor dialog)
   - Edit shelf properties (name, tag, color, width, depth, layers)
@@ -79,15 +83,18 @@ src/
 │   ├── InventorySidebar.tsx # Draggable inventory list
 │   ├── TopView.tsx         # Floor plan grid + shelf management
 │   ├── FrontView.tsx       # Shelf layer/slot inspector
-│   └── QuantityDialog.tsx  # Move quantity input dialog
+│   ├── QuantityDialog.tsx  # Move quantity input dialog
+│   ├── GridSizeControl.tsx # Grid dimension controls (X/Y up-down)
+│   └── Snackbar.tsx        # Non-blocking notification component
 ├── App.tsx                 # Main DnD context + layout
 └── main.tsx               # Entry point
 ```
 
 ## Key Constants
 
-- `GRID_SIZE = 12` (12x12 grid)
 - `CELL_SIZE = 60` (pixels per cell)
+- `MIN_GRID_SIZE = 5`, `MAX_GRID_SIZE = 50` (grid dimension limits)
+- Default grid: 12×12
 
 ## Known Issues / Edge Cases Handled
 
@@ -98,6 +105,8 @@ src/
 5. Shelf width directly determines slots per layer (synced automatically)
 6. UPDATE_SHELF reducer dynamically adjusts layersData when dimensions change
 7. Validation prevents data loss when reducing shelf dimensions
+8. **Grid Size Validation**: Checks shelf positions before allowing decrease
+9. **Dynamic Grid Rendering**: Axis labels and grid lines adapt to X/Y dimensions
 
 ## Future Enhancements (if needed)
 
