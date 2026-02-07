@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react';
 import { useDraggable, useDroppable, useDndMonitor } from '@dnd-kit/core';
-import { Plus, Box, Trash2, Edit2, Move, RotateCw } from 'lucide-react';
+import { Plus, Box, Trash2, Edit2, Move, RotateCw, AlertTriangle } from 'lucide-react';
 import { useApp } from '../store/AppContext';
 import { QuantityDialog } from './QuantityDialog';
 import type { InventoryItem, Shelf } from '../types';
@@ -18,7 +18,60 @@ interface DragPreviewState {
   color: string;
 }
 
-function GridArea() {
+// Validation helpers
+function getLayersWithItemsAtSlotIndex(shelf: Shelf, slotIndex: number): number[] {
+  const layersWithItems: number[] = [];
+  shelf.layersData.forEach((layer, layerIdx) => {
+    if (layer.slots[slotIndex]?.itemId) {
+      layersWithItems.push(layerIdx + 1);
+    }
+  });
+  return layersWithItems;
+}
+
+function getOccupiedLayerIndices(shelf: Shelf): number[] {
+  const occupied: number[] = [];
+  shelf.layersData.forEach((layer, layerIdx) => {
+    const hasItems = layer.slots.some(slot => slot.itemId !== null && slot.itemId !== '');
+    if (hasItems) {
+      occupied.push(layerIdx);
+    }
+  });
+  return occupied;
+}
+
+interface AlertDialogProps {
+  isOpen: boolean;
+  title: string;
+  message: string;
+  onClose: () => void;
+}
+
+function AlertDialog({ isOpen, title, message, onClose }: AlertDialogProps) {
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+      <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
+        <div className="flex items-center gap-3 text-amber-600">
+          <AlertTriangle className="h-6 w-6" />
+          <h3 className="text-lg font-semibold">{title}</h3>
+        </div>
+        <p className="mt-3 text-gray-600 whitespace-pre-line">{message}</p>
+        <div className="mt-5 flex justify-end">
+          <button
+            onClick={onClose}
+            className="rounded-lg bg-blue-500 px-4 py-2 text-sm text-white hover:bg-blue-600"
+          >
+            ตกลง
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function GridArea({ onGridClick, onShelfSelect }: { onGridClick?: () => void; onShelfSelect?: () => void }) {
   const { state, dispatch } = useApp();
   const { isOver, setNodeRef } = useDroppable({
     id: 'grid-background',
@@ -69,6 +122,7 @@ function GridArea() {
 
   const handleShelfClick = (shelfId: string) => {
     dispatch({ type: 'SELECT_SHELF', payload: shelfId });
+    onShelfSelect?.();
   };
 
   return (
@@ -94,6 +148,12 @@ function GridArea() {
       {/* Main Grid - Droppable for shelf movement */}
       <div
         ref={setNodeRef}
+        onClick={(e) => {
+          // Only trigger if clicking directly on the grid background (not on a shelf)
+          if (e.target === e.currentTarget && onGridClick) {
+            onGridClick();
+          }
+        }}
         className={`relative rounded-lg bg-white shadow-lg ${isOver ? 'ring-4 ring-blue-300' : ''}`}
         style={{
           width: GRID_SIZE * CELL_SIZE,
@@ -239,11 +299,13 @@ function ShelfCard({
 interface ShelfEditorProps {
   isOpen: boolean;
   shelf: Shelf | null;
+  originalShelf: Shelf | null;
   onClose: () => void;
   onSave: (shelf: Shelf) => void;
+  onValidationError: (title: string, message: string) => void;
 }
 
-function ShelfEditor({ isOpen, shelf, onClose, onSave }: ShelfEditorProps) {
+function ShelfEditor({ isOpen, shelf, originalShelf, onClose, onSave, onValidationError }: ShelfEditorProps) {
   const [name, setName] = useState(shelf?.name || '');
   const [tag, setTag] = useState(shelf?.tag || '');
   const [color, setColor] = useState(shelf?.color || '#6366f1');
@@ -255,15 +317,42 @@ function ShelfEditor({ isOpen, shelf, onClose, onSave }: ShelfEditorProps) {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSave({
-      ...shelf,
-      name,
-      tag,
-      color,
-      width,
-      depth,
-      layers,
-    });
+    
+    const updatedShelf = { ...shelf, name, tag, color, width, depth, layers };
+    
+    // Validation: Check if width is being reduced
+    if (originalShelf && width < originalShelf.width) {
+      const slotIndicesToRemove = [];
+      for (let i = width; i < originalShelf.width; i++) {
+        const layersWithItems = getLayersWithItemsAtSlotIndex(originalShelf, i);
+        if (layersWithItems.length > 0) {
+          slotIndicesToRemove.push({ slot: i + 1, layers: layersWithItems });
+        }
+      }
+      
+      if (slotIndicesToRemove.length > 0) {
+        const message = slotIndicesToRemove.map(
+          ({ slot, layers }) => `  - Slot ${slot}: Layer ${layers.join(', ')}`
+        ).join('\n');
+        onValidationError('ไม่สามารถลดความกว้างได้', `Slot ต่อไปนี้มี Item อยู่:\n${message}\n\nกรุณาลบ Item ออกจาก Slot ก่อน`);
+        return;
+      }
+    }
+    
+    // Validation: Check if layers is being reduced
+    if (originalShelf && layers < originalShelf.layers) {
+      const occupiedLayers = getOccupiedLayerIndices(originalShelf)
+        .filter(idx => idx >= layers)
+        .map(idx => idx + 1);
+      
+      if (occupiedLayers.length > 0) {
+        const errorMsg = `Layer ต่อไปนี้มี Item อยู่:\n${occupiedLayers.map(l => `  - Layer ${l}`).join('\n')}\n\nกรุณาทำให้ Layer ว่างก่อน (ลบ Item ออก)`;
+        onValidationError('ไม่สามารถลดจำนวน Layer ได้', errorMsg);
+        return;
+      }
+    }
+    
+    onSave(updatedShelf);
     onClose();
   };
 
@@ -338,6 +427,15 @@ function ShelfEditor({ isOpen, shelf, onClose, onSave }: ShelfEditorProps) {
               />
             </div>
           </div>
+          <div className="rounded-lg bg-blue-50 p-3 text-sm text-blue-700">
+            <p className="font-medium">หมายเหตุ:</p>
+            <p className="text-xs mt-1">
+              - Width = จำนวน Slot ในแต่ละ Layer (แสดงในหน้า Front View)
+            </p>
+            <p className="text-xs mt-1">
+              - Depth = ความลึกของ Shelf (แสดงเฉพาะใน Floor Plan เท่านั้น ไม่มีผลต่อจำนวน Slot)
+            </p>
+          </div>
           <div className="flex gap-3 pt-3">
             <button
               type="button"
@@ -359,12 +457,18 @@ function ShelfEditor({ isOpen, shelf, onClose, onSave }: ShelfEditorProps) {
   );
 }
 
-export function TopView() {
+export function TopView({ onGridClick, onShelfSelect }: { onGridClick?: () => void; onShelfSelect?: () => void }) {
   const { state, dispatch } = useApp();
   const [showDialog, setShowDialog] = useState(false);
   const [dialogItem, setDialogItem] = useState<InventoryItem | null>(null);
   const [dialogShelfId, setDialogShelfId] = useState<string | null>(null);
+  const [alert, setAlert] = useState<{ isOpen: boolean; title: string; message: string }>({
+    isOpen: false,
+    title: '',
+    message: '',
+  });
   const [editingShelf, setEditingShelf] = useState<Shelf | null>(null);
+  const [originalShelf, setOriginalShelf] = useState<Shelf | null>(null);
   const [showEditor, setShowEditor] = useState(false);
 
   const handleDialogConfirm = (quantity: number) => {
@@ -388,12 +492,11 @@ export function TopView() {
       width: 3,
       depth: 2,
       layers: 3,
-      slotsPerLayer: 6,
       position: { x: 1, y: 1 },
       pendingItems: [],
       layersData: Array.from({ length: 3 }, (_, i) => ({
         id: `layer-${i}`,
-        slots: Array.from({ length: 6 }, () => ({ itemId: null, quantity: 0 })),
+        slots: Array.from({ length: 3 }, () => ({ itemId: null, quantity: 0 })),
       })),
     };
     setEditingShelf(newShelf);
@@ -401,6 +504,7 @@ export function TopView() {
   };
 
   const handleEditShelf = (shelf: Shelf) => {
+    setOriginalShelf(shelf);
     setEditingShelf(shelf);
     setShowEditor(true);
   };
@@ -509,7 +613,7 @@ export function TopView() {
       </div>
 
       <div className="relative flex-1 overflow-auto bg-gray-100 p-6">
-        <GridArea />
+        <GridArea onGridClick={onGridClick} onShelfSelect={onShelfSelect} />
       </div>
 
       <QuantityDialog
@@ -520,11 +624,24 @@ export function TopView() {
         onCancel={() => setShowDialog(false)}
       />
 
+      <AlertDialog
+        isOpen={alert.isOpen}
+        title={alert.title}
+        message={alert.message}
+        onClose={() => setAlert({ ...alert, isOpen: false })}
+      />
+
       <ShelfEditor
+        key={editingShelf?.id || 'new'}
         isOpen={showEditor}
         shelf={editingShelf}
-        onClose={() => setShowEditor(false)}
+        originalShelf={originalShelf}
+        onClose={() => {
+          setShowEditor(false);
+          setOriginalShelf(null);
+        }}
         onSave={handleSaveShelf}
+        onValidationError={(title, message) => setAlert({ isOpen: true, title, message })}
       />
     </div>
   );

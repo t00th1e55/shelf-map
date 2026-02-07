@@ -55,6 +55,7 @@ function SlotCell({
   const { state, dispatch } = useApp();
   const { isOver, setNodeRef } = useDroppable({
     id: `slot-${shelfId}-${layerId}-${slotIndex}`,
+    data: { layerId, slotIndex },
     disabled: state.userRole === 'viewer' || (slot.itemId !== null && slot.itemId !== ''),
   });
 
@@ -71,7 +72,7 @@ function SlotCell({
           }
         }
       }}
-      className={`relative aspect-square rounded-lg border-2 p-1 transition-all ${
+      className={`relative aspect-square rounded-lg border-2 p-0.5 transition-all ${
         isHighlighted
           ? 'animate-pulse border-yellow-400 bg-yellow-50 ring-2 ring-yellow-200'
           : slot.itemId
@@ -83,12 +84,12 @@ function SlotCell({
     >
       {slot.itemId && item && (
         <div className="flex h-full flex-col items-center justify-center text-center">
-          <span className="truncate text-[10px] font-medium leading-tight text-gray-700">
+          <span className="truncate text-[8px] font-medium leading-tight text-gray-700">
             {item.name}
           </span>
-          <span className="text-[9px] text-gray-500">x{slot.quantity}</span>
+          <span className="text-[7px] text-gray-500">x{slot.quantity}</span>
           {state.userRole === 'admin' && (
-            <X className="absolute right-0.5 top-0.5 h-3 w-3 text-red-400" />
+            <X className="absolute right-0.5 top-0.5 h-2 w-2 text-red-400" />
           )}
         </div>
       )}
@@ -160,11 +161,11 @@ export function FrontView({ shelf }: FrontViewProps) {
           </div>
         )}
 
-        <div className="flex-1 overflow-auto p-4">
-          <div className="space-y-4">
+        <div className="flex-1 overflow-auto p-2">
+          <div className="space-y-2">
             {shelf.layersData.map((layer, layerIdx) => (
-              <div key={layer.id} className="rounded-lg border border-gray-200 bg-gray-50 p-3">
-                <div className="mb-2 flex items-center justify-between">
+              <div key={layer.id} className="rounded-lg border border-gray-200 bg-gray-50 p-1.5">
+                <div className="mb-1 flex items-center justify-between">
                   <span className="text-xs font-medium text-gray-600">
                     Layer {layerIdx + 1}
                   </span>
@@ -173,9 +174,9 @@ export function FrontView({ shelf }: FrontViewProps) {
                   </span>
                 </div>
                 <div
-                  className="grid gap-1"
+                  className="grid gap-0.5"
                   style={{
-                    gridTemplateColumns: `repeat(${shelf.slotsPerLayer}, minmax(0, 1fr))`,
+                    gridTemplateColumns: `repeat(${shelf.width}, minmax(0, 1fr))`,
                   }}
                 >
                   {layer.slots.map((slot, slotIdx) => {

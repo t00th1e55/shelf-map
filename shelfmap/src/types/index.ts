@@ -23,7 +23,6 @@ export interface Shelf {
   width: number;
   depth: number;
   layers: number;
-  slotsPerLayer: number;
   position: { x: number; y: number };
   pendingItems: { itemId: string; quantity: number }[];
   layersData: ShelfLayer[];

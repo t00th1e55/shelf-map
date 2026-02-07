@@ -33,10 +33,9 @@ export const initialShelves: Shelf[] = [
     width: 4,
     depth: 2,
     layers: 4,
-    slotsPerLayer: 6,
     position: { x: 2, y: 2 },
     pendingItems: [],
-    layersData: createEmptyLayers(4, 6),
+    layersData: createEmptyLayers(4, 4),
   },
   {
     id: 'shelf-2',
@@ -46,10 +45,9 @@ export const initialShelves: Shelf[] = [
     width: 3,
     depth: 2,
     layers: 3,
-    slotsPerLayer: 8,
     position: { x: 8, y: 3 },
     pendingItems: [],
-    layersData: createEmptyLayers(3, 8),
+    layersData: createEmptyLayers(3, 3),
   },
   {
     id: 'shelf-3',
@@ -59,10 +57,9 @@ export const initialShelves: Shelf[] = [
     width: 5,
     depth: 3,
     layers: 3,
-    slotsPerLayer: 4,
     position: { x: 4, y: 8 },
     pendingItems: [],
-    layersData: createEmptyLayers(3, 4),
+    layersData: createEmptyLayers(3, 5),
   },
 ];
 

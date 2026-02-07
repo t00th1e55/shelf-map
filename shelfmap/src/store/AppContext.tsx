@@ -52,11 +52,65 @@ function appReducer(state: AppState, action: Action): AppState {
       return { ...state, highlightedSlot: action.payload };
     case 'ADD_SHELF':
       return { ...state, shelves: [...state.shelves, action.payload] };
-    case 'UPDATE_SHELF':
+    case 'UPDATE_SHELF': {
+      const updatedShelf = action.payload;
+      const existingShelf = state.shelves.find((s) => s.id === updatedShelf.id);
+      
+      if (!existingShelf) {
+        return {
+          ...state,
+          shelves: state.shelves.map((s) => (s.id === updatedShelf.id ? updatedShelf : s)),
+        };
+      }
+
+      // Sync layersData based on layers and width changes
+      let syncedLayersData = [...existingShelf.layersData];
+      const newLayersCount = updatedShelf.layers;
+      const newWidth = updatedShelf.width;
+      const oldLayersCount = existingShelf.layers;
+      const oldWidth = existingShelf.width;
+
+      // Handle layers count changes
+      if (newLayersCount > oldLayersCount) {
+        // Add new layers
+        for (let i = oldLayersCount; i < newLayersCount; i++) {
+          syncedLayersData.push({
+            id: `layer-${i}`,
+            slots: Array.from({ length: newWidth }, () => ({ itemId: null, quantity: 0 })),
+          });
+        }
+      } else if (newLayersCount < oldLayersCount) {
+        // Remove excess layers (validation should prevent this if items exist)
+        syncedLayersData = syncedLayersData.slice(0, newLayersCount);
+      }
+
+      // Handle width (slots per layer) changes
+      if (newWidth !== oldWidth) {
+        syncedLayersData = syncedLayersData.map((layer) => {
+          if (newWidth > oldWidth) {
+            // Add new slots
+            const newSlots = Array.from(
+              { length: newWidth - oldWidth },
+              () => ({ itemId: null, quantity: 0 })
+            );
+            return { ...layer, slots: [...layer.slots, ...newSlots] };
+          } else {
+            // Remove excess slots (validation should prevent this if items exist)
+            return { ...layer, slots: layer.slots.slice(0, newWidth) };
+          }
+        });
+      }
+
+      const finalShelf = {
+        ...updatedShelf,
+        layersData: syncedLayersData,
+      };
+
       return {
         ...state,
-        shelves: state.shelves.map((s) => (s.id === action.payload.id ? action.payload : s)),
+        shelves: state.shelves.map((s) => (s.id === finalShelf.id ? finalShelf : s)),
       };
+    }
     case 'DELETE_SHELF':
       return {
         ...state,

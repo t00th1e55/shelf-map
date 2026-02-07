@@ -15,8 +15,27 @@ import { InventorySidebar } from './components/InventorySidebar';
 import { TopView, GRID_SIZE, CELL_SIZE } from './components/TopView';
 import { FrontView } from './components/FrontView';
 import { QuantityDialog } from './components/QuantityDialog';
-import type { InventoryItem } from './types';
+import type { InventoryItem, Shelf } from './types';
 import './index.css';
+
+// Collapsible wrapper for FrontView - just shows/hides without expand bar
+function CollapsibleFrontView({
+  shelf,
+  collapsed,
+}: {
+  shelf: Shelf;
+  collapsed: boolean;
+}) {
+  if (collapsed) {
+    return null;
+  }
+
+  return (
+    <div className="h-full border-t border-gray-200" onClick={(e) => e.stopPropagation()}>
+      <FrontView shelf={shelf} />
+    </div>
+  );
+}
 
 function RoleToggle() {
   const { state, dispatch } = useApp();
@@ -78,6 +97,7 @@ function AppContent() {
     shelfId: string;
     item: InventoryItem;
   } | null>(null);
+  const [frontViewCollapsed, setFrontViewCollapsed] = useState(false);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -142,13 +162,12 @@ function AppContent() {
 
     // Handle pending item dropped on slot
     if (activeId.startsWith('pending-') && overId.startsWith('slot-')) {
-      const parts = overId.split('-');
-      const shelfId = parts[1];
-      const layerId = parts[2];
-      const slotIndex = parseInt(parts[3]);
-
       const data = active.data.current;
-      if (data?.item && data?.quantity) {
+      const shelfId = data?.shelfId;
+      const overData = over.data.current;
+      
+      if (data?.item && data?.quantity && overData?.layerId && overData?.slotIndex !== undefined) {
+        const { layerId, slotIndex } = overData;
         dispatch({
           type: 'MOVE_TO_SLOT',
           payload: {
@@ -210,15 +229,34 @@ function AppContent() {
 
           {/* Main Area */}
           <div className="flex flex-1 flex-col">
-            {/* Top View */}
-            <div className={`${selectedShelf ? 'h-1/2' : 'flex-1'}`}>
-              <TopView />
+            {/* Top View - Click grid background to collapse FrontView */}
+            <div 
+              className={`transition-all duration-300 ${selectedShelf && !frontViewCollapsed ? 'h-1/2' : 'flex-1'}`}
+            >
+              <TopView 
+                onGridClick={() => {
+                  if (selectedShelf && !frontViewCollapsed) {
+                    setFrontViewCollapsed(true);
+                  }
+                }}
+                onShelfSelect={() => {
+                  if (frontViewCollapsed) {
+                    setFrontViewCollapsed(false);
+                  }
+                }}
+              />
             </div>
 
-            {/* Front View - Only when shelf selected */}
-            {selectedShelf && (
-              <div className="h-1/2 border-t border-gray-200">
-                <FrontView shelf={selectedShelf} />
+            {/* Front View - Only when shelf selected and not collapsed */}
+            {selectedShelf && !frontViewCollapsed && (
+              <div 
+                key={selectedShelf.id}
+                className="h-1/2 transition-all duration-300 overflow-hidden"
+              >
+                <CollapsibleFrontView 
+                  shelf={selectedShelf} 
+                  collapsed={frontViewCollapsed}
+                />
               </div>
             )}
           </div>
