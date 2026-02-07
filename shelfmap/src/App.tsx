@@ -12,7 +12,7 @@ import { Shield, Eye, RotateCcw } from 'lucide-react';
 import { AppProvider, useApp } from './store/AppContext';
 import { SearchBar } from './components/SearchBar';
 import { InventorySidebar } from './components/InventorySidebar';
-import { TopView } from './components/TopView';
+import { TopView, GRID_SIZE, CELL_SIZE } from './components/TopView';
 import { FrontView } from './components/FrontView';
 import { QuantityDialog } from './components/QuantityDialog';
 import type { InventoryItem } from './types';
@@ -103,6 +103,25 @@ function AppContent() {
 
     const activeId = active.id.toString();
     const overId = over.id.toString();
+
+    // Handle shelf movement (drop on grid)
+    if (activeId.startsWith('move-shelf-') && overId === 'grid-background') {
+      const shelfId = activeId.replace('move-shelf-', '');
+      const shelf = state.shelves.find((s) => s.id === shelfId);
+      if (shelf) {
+        // Calculate new position based on delta movement
+        const x = Math.round((event.delta.x + shelf.position.x * CELL_SIZE) / CELL_SIZE);
+        const y = Math.round((event.delta.y + shelf.position.y * CELL_SIZE) / CELL_SIZE);
+        const clampedX = Math.max(0, Math.min(GRID_SIZE - shelf.width, x));
+        const clampedY = Math.max(0, Math.min(GRID_SIZE - shelf.depth, y));
+        
+        dispatch({
+          type: 'UPDATE_SHELF',
+          payload: { ...shelf, position: { x: clampedX, y: clampedY } },
+        });
+      }
+      return;
+    }
 
     // Handle inventory item dropped on shelf
     if (activeId.startsWith('inventory-') && overId.startsWith('shelf-')) {

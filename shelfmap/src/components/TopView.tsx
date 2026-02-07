@@ -1,12 +1,147 @@
-import { useState } from 'react';
-import { useDroppable } from '@dnd-kit/core';
-import { Plus, Box, Trash2, Edit2 } from 'lucide-react';
+import { useState, useCallback } from 'react';
+import { useDraggable, useDroppable, useDndMonitor } from '@dnd-kit/core';
+import { Plus, Box, Trash2, Edit2, Move, RotateCw } from 'lucide-react';
 import { useApp } from '../store/AppContext';
 import { QuantityDialog } from './QuantityDialog';
 import type { InventoryItem, Shelf } from '../types';
 
-const GRID_SIZE = 12;
-const CELL_SIZE = 60; // pixels per grid cell
+export const GRID_SIZE = 12;
+export const CELL_SIZE = 60;
+
+interface DragPreviewState {
+  isDragging: boolean;
+  shelfId: string | null;
+  x: number;
+  y: number;
+  width: number;
+  depth: number;
+  color: string;
+}
+
+function GridArea() {
+  const { state, dispatch } = useApp();
+  const { isOver, setNodeRef } = useDroppable({
+    id: 'grid-background',
+    disabled: state.userRole === 'viewer',
+  });
+
+  const [dragPreview, setDragPreview] = useState<DragPreviewState>({
+    isDragging: false,
+    shelfId: null,
+    x: 0,
+    y: 0,
+    width: 0,
+    depth: 0,
+    color: '',
+  });
+
+  // Monitor drag events to show preview
+  useDndMonitor({
+    onDragMove: useCallback((event: { active: { id: string | number; data: { current?: { shelf?: Shelf } } }; delta: { x: number; y: number } }) => {
+      const activeId = event.active.id.toString();
+      if (activeId.startsWith('move-shelf-')) {
+        const shelf = event.active.data.current?.shelf;
+        if (shelf) {
+          const rawX = shelf.position.x * CELL_SIZE + event.delta.x;
+          const rawY = shelf.position.y * CELL_SIZE + event.delta.y;
+          const snappedX = Math.round(rawX / CELL_SIZE) * CELL_SIZE;
+          const snappedY = Math.round(rawY / CELL_SIZE) * CELL_SIZE;
+          
+          setDragPreview({
+            isDragging: true,
+            shelfId: shelf.id,
+            x: snappedX,
+            y: snappedY,
+            width: shelf.width * CELL_SIZE,
+            depth: shelf.depth * CELL_SIZE,
+            color: shelf.color,
+          });
+        }
+      }
+    }, []),
+    onDragEnd: useCallback(() => {
+      setDragPreview((prev) => ({ ...prev, isDragging: false }));
+    }, []),
+    onDragCancel: useCallback(() => {
+      setDragPreview((prev) => ({ ...prev, isDragging: false }));
+    }, []),
+  });
+
+  const handleShelfClick = (shelfId: string) => {
+    dispatch({ type: 'SELECT_SHELF', payload: shelfId });
+  };
+
+  return (
+    <div className="relative mx-auto" style={{ width: (GRID_SIZE + 1) * CELL_SIZE }}>
+      {/* Y-Axis Labels (Left) */}
+      <div className="absolute -left-8 top-0 flex flex-col">
+        {Array.from({ length: GRID_SIZE }, (_, i) => (
+          <div key={i} className="flex items-center justify-center text-xs text-gray-500" style={{ height: CELL_SIZE }}>
+            {i + 1}
+          </div>
+        ))}
+      </div>
+
+      {/* X-Axis Labels (Top) */}
+      <div className="absolute -top-6 left-0 flex">
+        {Array.from({ length: GRID_SIZE }, (_, i) => (
+          <div key={i} className="flex items-center justify-center text-xs text-gray-500" style={{ width: CELL_SIZE }}>
+            {i + 1}
+          </div>
+        ))}
+      </div>
+
+      {/* Main Grid - Droppable for shelf movement */}
+      <div
+        ref={setNodeRef}
+        className={`relative rounded-lg bg-white shadow-lg ${isOver ? 'ring-4 ring-blue-300' : ''}`}
+        style={{
+          width: GRID_SIZE * CELL_SIZE,
+          height: GRID_SIZE * CELL_SIZE,
+          backgroundImage: `
+            linear-gradient(to right, #e5e7eb 1px, transparent 1px),
+            linear-gradient(to bottom, #e5e7eb 1px, transparent 1px)
+          `,
+          backgroundSize: `${CELL_SIZE}px ${CELL_SIZE}px`,
+        }}
+      >
+        {/* Grid Border */}
+        <div className="pointer-events-none absolute inset-0 rounded-lg border-2 border-gray-400" />
+
+        {/* Ghost/Preview of dragged shelf */}
+        {dragPreview.isDragging && (
+          <div
+            className="pointer-events-none absolute rounded-lg border-2 border-dashed shadow-lg"
+            style={{
+              left: dragPreview.x,
+              top: dragPreview.y,
+              width: dragPreview.width,
+              height: dragPreview.depth,
+              backgroundColor: dragPreview.color + '20',
+              borderColor: dragPreview.color,
+              zIndex: 100,
+            }}
+          >
+            <div className="flex h-full items-center justify-center">
+              <span className="text-xs font-medium text-gray-500">Drop here</span>
+            </div>
+          </div>
+        )}
+
+        {/* Shelves */}
+        {state.shelves.map((shelf) => (
+          <ShelfCard
+            key={shelf.id}
+            shelf={shelf}
+            isHighlighted={state.highlightedShelves.includes(shelf.id)}
+            isSelected={state.selectedShelfId === shelf.id}
+            onClick={() => handleShelfClick(shelf.id)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function ShelfCard({
   shelf,
@@ -20,10 +155,22 @@ function ShelfCard({
   onClick: () => void;
 }) {
   const { state } = useApp();
-  const { isOver, setNodeRef } = useDroppable({
-    id: `shelf-${shelf.id}`,
+  const { attributes, listeners, setNodeRef: setDraggableRef, isDragging } = useDraggable({
+    id: `move-shelf-${shelf.id}`,
+    data: { shelf, type: 'shelf-move' },
     disabled: state.userRole === 'viewer',
   });
+  
+  // Disable droppable when dragging this shelf to prevent self-blocking
+  const { isOver, setNodeRef: setDroppableRef } = useDroppable({
+    id: `shelf-${shelf.id}`,
+    disabled: state.userRole === 'viewer' || isDragging,
+  });
+
+  const setNodeRef = (node: HTMLElement | null) => {
+    setDroppableRef(node);
+    setDraggableRef(node);
+  };
 
   const pendingCount = shelf.pendingItems.reduce((sum, p) => sum + p.quantity, 0);
   const totalItems = shelf.layersData.reduce(
@@ -34,35 +181,42 @@ function ShelfCard({
   return (
     <div
       ref={setNodeRef}
-      onClick={onClick}
-      className={`absolute cursor-pointer rounded-lg border-2 p-3 shadow-md transition-all ${
+      {...listeners}
+      {...attributes}
+      onClick={() => {
+        if (!isDragging) onClick();
+      }}
+      className={`absolute cursor-move rounded-lg border-2 p-2 shadow-md transition-all ${
         isSelected
           ? 'border-blue-500 ring-2 ring-blue-200'
           : isHighlighted
           ? 'animate-pulse border-yellow-400 ring-2 ring-yellow-200'
-          : 'border-gray-300 hover:border-blue-400'
-      } ${isOver ? 'ring-4 ring-green-300' : ''}`}
+          : 'border-gray-300'
+      } ${isOver ? 'ring-4 ring-green-300' : ''} ${isDragging ? 'opacity-50' : ''}`}
       style={{
         left: shelf.position.x * CELL_SIZE,
         top: shelf.position.y * CELL_SIZE,
         width: shelf.width * CELL_SIZE,
         height: shelf.depth * CELL_SIZE,
-        backgroundColor: shelf.color + '30',
+        backgroundColor: shelf.color + '40',
         borderColor: shelf.color,
       }}
     >
       <div className="flex h-full flex-col justify-between overflow-hidden">
         <div className="flex items-start justify-between">
-          <span className="truncate text-xs font-semibold" style={{ color: shelf.color }}>
-            {shelf.name}
-          </span>
+          <div className="flex items-center gap-1">
+            <Move className="h-3 w-3" style={{ color: shelf.color }} />
+            <span className="truncate text-xs font-semibold" style={{ color: shelf.color }}>
+              {shelf.name}
+            </span>
+          </div>
           {shelf.tag && (
-            <span className="ml-1 rounded bg-gray-100 px-1 text-[10px] text-gray-600">
+            <span className="ml-1 rounded bg-white/80 px-1 text-[10px] text-gray-600">
               {shelf.tag}
             </span>
           )}
         </div>
-        <div className="flex items-end justify-between text-[10px] text-gray-500">
+        <div className="flex items-end justify-between text-[10px] text-gray-600">
           <span>{shelf.layers}L</span>
           <div className="flex gap-1">
             {pendingCount > 0 && (
@@ -213,10 +367,6 @@ export function TopView() {
   const [editingShelf, setEditingShelf] = useState<Shelf | null>(null);
   const [showEditor, setShowEditor] = useState(false);
 
-  const handleShelfClick = (shelfId: string) => {
-    dispatch({ type: 'SELECT_SHELF', payload: shelfId });
-  };
-
   const handleDialogConfirm = (quantity: number) => {
     if (dialogItem && dialogShelfId) {
       dispatch({
@@ -289,6 +439,28 @@ export function TopView() {
     }
   };
 
+  const handleRotateShelf = (shelf: Shelf) => {
+    // Swap width and depth for rotation
+    const newWidth = shelf.depth;
+    const newDepth = shelf.width;
+    
+    // Check bounds and adjust position if needed
+    const maxX = GRID_SIZE - newWidth;
+    const maxY = GRID_SIZE - newDepth;
+    const newX = Math.min(shelf.position.x, maxX);
+    const newY = Math.min(shelf.position.y, maxY);
+    
+    dispatch({
+      type: 'UPDATE_SHELF',
+      payload: { 
+        ...shelf, 
+        width: newWidth, 
+        depth: newDepth,
+        position: { x: Math.max(0, newX), y: Math.max(0, newY) }
+      },
+    });
+  };
+
   const selectedShelf = state.shelves.find((s) => s.id === state.selectedShelfId);
 
   return (
@@ -302,6 +474,13 @@ export function TopView() {
           <div className="flex gap-2">
             {selectedShelf && (
               <>
+                <button
+                  onClick={() => handleRotateShelf(selectedShelf)}
+                  className="flex items-center gap-1 rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
+                >
+                  <RotateCw className="h-4 w-4" />
+                  Rotate
+                </button>
                 <button
                   onClick={() => handleEditShelf(selectedShelf)}
                   className="flex items-center gap-1 rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
@@ -330,54 +509,7 @@ export function TopView() {
       </div>
 
       <div className="relative flex-1 overflow-auto bg-gray-100 p-6">
-        {/* Grid Container with Axis Labels */}
-        <div className="relative mx-auto" style={{ width: (GRID_SIZE + 1) * CELL_SIZE }}>
-          {/* Y-Axis Labels (Left) */}
-          <div className="absolute -left-8 top-0 flex flex-col">
-            {Array.from({ length: GRID_SIZE }, (_, i) => (
-              <div key={i} className="flex items-center justify-center text-xs text-gray-500" style={{ height: CELL_SIZE }}>
-                {i + 1}
-              </div>
-            ))}
-          </div>
-
-          {/* X-Axis Labels (Top) */}
-          <div className="absolute -top-6 left-0 flex">
-            {Array.from({ length: GRID_SIZE }, (_, i) => (
-              <div key={i} className="flex items-center justify-center text-xs text-gray-500" style={{ width: CELL_SIZE }}>
-                {i + 1}
-              </div>
-            ))}
-          </div>
-
-          {/* Main Grid */}
-          <div
-            className="relative rounded-lg bg-white shadow-lg"
-            style={{
-              width: GRID_SIZE * CELL_SIZE,
-              height: GRID_SIZE * CELL_SIZE,
-              backgroundImage: `
-                linear-gradient(to right, #e5e7eb 1px, transparent 1px),
-                linear-gradient(to bottom, #e5e7eb 1px, transparent 1px)
-              `,
-              backgroundSize: `${CELL_SIZE}px ${CELL_SIZE}px`,
-            }}
-          >
-            {/* Grid Border */}
-            <div className="pointer-events-none absolute inset-0 rounded-lg border-2 border-gray-400" />
-
-            {/* Shelves */}
-            {state.shelves.map((shelf) => (
-              <ShelfCard
-                key={shelf.id}
-                shelf={shelf}
-                isHighlighted={state.highlightedShelves.includes(shelf.id)}
-                isSelected={state.selectedShelfId === shelf.id}
-                onClick={() => handleShelfClick(shelf.id)}
-              />
-            ))}
-          </div>
-        </div>
+        <GridArea />
       </div>
 
       <QuantityDialog
