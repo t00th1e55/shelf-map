@@ -74,19 +74,37 @@ React-based web application for warehouse/inventory management with visual floor
 
 ```
 src/
-├── types/index.ts          # TypeScript interfaces
+├── lib/                    # Shared utilities & constants
+│   ├── constants.ts        # App-wide constants (CELL_SIZE, grid limits, etc.)
+│   ├── shelf-validators.ts # Shelf validation logic
+│   └── index.ts            # Clean exports
+├── hooks/                  # Custom React hooks
+│   ├── useSearch.ts        # Search logic extracted from SearchBar
+│   └── index.ts            # Clean exports
+├── types/
+│   └── index.ts            # TypeScript interfaces
 ├── store/
 │   ├── AppContext.tsx      # React Context + Reducer
 │   └── mockData.ts         # Initial data + localStorage helpers
 ├── components/
-│   ├── SearchBar.tsx       # Search with autocomplete
-│   ├── InventorySidebar.tsx # Draggable inventory list
-│   ├── TopView.tsx         # Floor plan grid + shelf management
-│   ├── FrontView.tsx       # Shelf layer/slot inspector
-│   ├── QuantityDialog.tsx  # Move quantity input dialog
-│   ├── GridSizeControl.tsx # Grid dimension controls (X/Y up-down)
-│   └── Snackbar.tsx        # Non-blocking notification component
-├── App.tsx                 # Main DnD context + layout
+│   ├── top-view/           # TopView sub-components
+│   │   ├── AlertDialog.tsx
+│   │   ├── GridArea.tsx
+│   │   ├── ShelfCard.tsx
+│   │   ├── ShelfEditor.tsx
+│   │   └── index.ts
+│   ├── layout/             # Layout components (extracted from App.tsx)
+│   │   ├── CollapsibleFrontView.tsx
+│   │   ├── ResetButton.tsx
+│   │   └── RoleToggle.tsx
+│   ├── SearchBar.tsx
+│   ├── InventorySidebar.tsx
+│   ├── TopView.tsx         # Refactored - much smaller now
+│   ├── FrontView.tsx
+│   ├── QuantityDialog.tsx
+│   ├── GridSizeControl.tsx
+│   └── Snackbar.tsx
+├── App.tsx                 # Main DnD context + layout (refactored)
 └── main.tsx               # Entry point
 ```
 

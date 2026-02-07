@@ -1,6 +1,7 @@
 import type { InventoryItem, Shelf, GridSize } from '../types';
+import { DEFAULT_GRID_SIZE } from '../lib/constants';
 
-export const DEFAULT_GRID_SIZE: GridSize = { x: 12, y: 12 };
+const STORAGE_KEY = 'shelfmap-state';
 
 export const initialInventory: InventoryItem[] = [
   { id: 'inv-1', name: 'Screwdriver', quantity: 50, icon: 'Wrench' },
@@ -65,7 +66,7 @@ export const initialShelves: Shelf[] = [
   },
 ];
 
-const STORAGE_KEY = 'shelfmap-state';
+export { DEFAULT_GRID_SIZE } from '../lib/constants';
 
 interface SavedState {
   inventory: InventoryItem[];

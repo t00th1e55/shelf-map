@@ -1,9 +1,8 @@
 import { useState, useCallback } from 'react';
 import { ChevronUp, ChevronDown } from 'lucide-react';
 import { useApp } from '../store/AppContext';
-
-const MIN_GRID_SIZE = 5;
-const MAX_GRID_SIZE = 50;
+import { canDecreaseGridX, canDecreaseGridY } from '../lib/shelf-validators';
+import { MIN_GRID_SIZE, MAX_GRID_SIZE } from '../lib/constants';
 
 interface GridSizeControlProps {
   onValidationError: (message: string) => void;
@@ -17,25 +16,19 @@ export function GridSizeControl({ onValidationError }: GridSizeControlProps) {
   const [localY, setLocalY] = useState(gridSize.y);
 
   // Check if we can decrease grid size by checking shelf positions
-  const canDecreaseX = useCallback((newX: number): { canDecrease: boolean; blockingShelf?: string } => {
-    for (const shelf of shelves) {
-      const shelfRightEdge = shelf.position.x + shelf.width;
-      if (shelfRightEdge > newX) {
-        return { canDecrease: false, blockingShelf: shelf.name };
-      }
-    }
-    return { canDecrease: true };
-  }, [shelves]);
+  const checkCanDecreaseX = useCallback(
+    (newX: number): { canDecrease: boolean; blockingShelf?: string } => {
+      return canDecreaseGridX(shelves, newX);
+    },
+    [shelves]
+  );
 
-  const canDecreaseY = useCallback((newY: number): { canDecrease: boolean; blockingShelf?: string } => {
-    for (const shelf of shelves) {
-      const shelfBottomEdge = shelf.position.y + shelf.depth;
-      if (shelfBottomEdge > newY) {
-        return { canDecrease: false, blockingShelf: shelf.name };
-      }
-    }
-    return { canDecrease: true };
-  }, [shelves]);
+  const checkCanDecreaseY = useCallback(
+    (newY: number): { canDecrease: boolean; blockingShelf?: string } => {
+      return canDecreaseGridY(shelves, newY);
+    },
+    [shelves]
+  );
 
   const handleXChange = (delta: number) => {
     if (userRole === 'viewer') return;
@@ -45,9 +38,9 @@ export function GridSizeControl({ onValidationError }: GridSizeControlProps) {
 
     // When decreasing, validate that no shelves would be cut off
     if (delta < 0) {
-      const { canDecrease, blockingShelf } = canDecreaseX(newX);
+      const { canDecrease, blockingShelf } = checkCanDecreaseX(newX);
       if (!canDecrease) {
-        onValidationError(`ไม่สามารถลดขนาดแกน X ได้ - มี Shelf "${blockingShelf}" อยู่ในตำแหน่งที่จะถูกตัดออก`);
+        onValidationError(`Cannot reduce X axis - Shelf "${blockingShelf}" would be cut off`);
         return;
       }
     }
@@ -64,9 +57,9 @@ export function GridSizeControl({ onValidationError }: GridSizeControlProps) {
 
     // When decreasing, validate that no shelves would be cut off
     if (delta < 0) {
-      const { canDecrease, blockingShelf } = canDecreaseY(newY);
+      const { canDecrease, blockingShelf } = checkCanDecreaseY(newY);
       if (!canDecrease) {
-        onValidationError(`ไม่สามารถลดขนาดแกน Y ได้ - มี Shelf "${blockingShelf}" อยู่ในตำแหน่งที่จะถูกตัดออก`);
+        onValidationError(`Cannot reduce Y axis - Shelf "${blockingShelf}" would be cut off`);
         return;
       }
     }
@@ -85,9 +78,9 @@ export function GridSizeControl({ onValidationError }: GridSizeControlProps) {
 
     // When decreasing, validate
     if (clampedValue < localX) {
-      const { canDecrease, blockingShelf } = canDecreaseX(clampedValue);
+      const { canDecrease, blockingShelf } = checkCanDecreaseX(clampedValue);
       if (!canDecrease) {
-        onValidationError(`ไม่สามารถลดขนาดแกน X ได้ - มี Shelf "${blockingShelf}" อยู่ในตำแหน่งที่จะถูกตัดออก`);
+        onValidationError(`Cannot reduce X axis - Shelf "${blockingShelf}" would be cut off`);
         return;
       }
     }
@@ -106,9 +99,9 @@ export function GridSizeControl({ onValidationError }: GridSizeControlProps) {
 
     // When decreasing, validate
     if (clampedValue < localY) {
-      const { canDecrease, blockingShelf } = canDecreaseY(clampedValue);
+      const { canDecrease, blockingShelf } = checkCanDecreaseY(clampedValue);
       if (!canDecrease) {
-        onValidationError(`ไม่สามารถลดขนาดแกน Y ได้ - มี Shelf "${blockingShelf}" อยู่ในตำแหน่งที่จะถูกตัดออก`);
+        onValidationError(`Cannot reduce Y axis - Shelf "${blockingShelf}" would be cut off`);
         return;
       }
     }

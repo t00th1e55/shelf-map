@@ -1,6 +1,7 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { Search, X } from 'lucide-react';
 import { useApp } from '../store/AppContext';
+import { performSearch } from '../hooks/useSearch';
 
 export function SearchBar() {
   const { state, dispatch } = useApp();
@@ -8,31 +9,33 @@ export function SearchBar() {
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Get all item names that exist on shelves (in slots or pending items)
-  const shelfItemNames = new Set<string>();
-  for (const shelf of state.shelves) {
-    // Check slots in all layers
-    for (const layer of shelf.layersData) {
-      for (const slot of layer.slots) {
-        if (slot.itemId) {
-          const item = state.inventory.find((i) => i.id === slot.itemId);
-          if (item) shelfItemNames.add(item.name);
+  // Get all searchable item names from inventory and shelves
+  const allSearchableNames = useMemo(() => {
+    const shelfItemNames = new Set<string>();
+    for (const shelf of state.shelves) {
+      // Check slots in all layers
+      for (const layer of shelf.layersData) {
+        for (const slot of layer.slots) {
+          if (slot.itemId) {
+            const item = state.inventory.find((i) => i.id === slot.itemId);
+            if (item) shelfItemNames.add(item.name);
+          }
         }
       }
+      // Check pending items
+      for (const pending of shelf.pendingItems) {
+        const item = state.inventory.find((i) => i.id === pending.itemId);
+        if (item) shelfItemNames.add(item.name);
+      }
     }
-    // Check pending items
-    for (const pending of shelf.pendingItems) {
-      const item = state.inventory.find((i) => i.id === pending.itemId);
-      if (item) shelfItemNames.add(item.name);
-    }
-  }
 
-  // Combine inventory items (qty > 0) with items on shelves
-  const inventoryNames = state.inventory
-    .filter((item) => item.quantity > 0)
-    .map((item) => item.name);
+    // Combine inventory items (qty > 0) with items on shelves
+    const inventoryNames = state.inventory
+      .filter((item) => item.quantity > 0)
+      .map((item) => item.name);
 
-  const allSearchableNames = Array.from(new Set([...inventoryNames, ...shelfItemNames]));
+    return Array.from(new Set([...inventoryNames, ...shelfItemNames]));
+  }, [state.inventory, state.shelves]);
 
   const suggestions = state.searchQuery
     ? allSearchableNames.filter((name) =>
@@ -57,41 +60,16 @@ export function SearchBar() {
 
     if (!query) return;
 
-    const item = state.inventory.find(
-      (i) => i.name.toLowerCase() === query.toLowerCase()
-    );
+    const result = performSearch(state, query);
 
-    if (item) {
-      const matchingShelvesSet = new Set<string>();
-      const foundSlots: { shelfId: string; layerId: string; slotIndex: number }[] = [];
-
-      for (const shelf of state.shelves) {
-        const inPending = shelf.pendingItems.some((p) => p.itemId === item.id);
-        
-        for (const layer of shelf.layersData) {
-          for (let i = 0; i < layer.slots.length; i++) {
-            const slot = layer.slots[i];
-            if (slot.itemId === item.id) {
-              matchingShelvesSet.add(shelf.id);
-              foundSlots.push({ shelfId: shelf.id, layerId: layer.id, slotIndex: i });
-            }
-          }
-        }
-
-        if (inPending) {
-          matchingShelvesSet.add(shelf.id);
-        }
-      }
-
-      const matchingShelves = Array.from(matchingShelvesSet);
-
-      if (matchingShelves.length === 1 && foundSlots.length > 0) {
-        dispatch({ type: 'SELECT_SHELF', payload: foundSlots[0].shelfId });
-        dispatch({ type: 'SET_HIGHLIGHTED_SHELVES', payload: matchingShelves });
-        dispatch({ type: 'SET_HIGHLIGHTED_SLOTS', payload: foundSlots });
-      } else if (matchingShelves.length > 0) {
-        dispatch({ type: 'SET_HIGHLIGHTED_SHELVES', payload: matchingShelves });
-        dispatch({ type: 'SET_HIGHLIGHTED_SLOTS', payload: foundSlots });
+    if (result.item) {
+      if (result.matchingShelves.length === 1 && result.foundSlots.length > 0) {
+        dispatch({ type: 'SELECT_SHELF', payload: result.foundSlots[0].shelfId });
+        dispatch({ type: 'SET_HIGHLIGHTED_SHELVES', payload: result.matchingShelves });
+        dispatch({ type: 'SET_HIGHLIGHTED_SLOTS', payload: result.foundSlots });
+      } else if (result.matchingShelves.length > 0) {
+        dispatch({ type: 'SET_HIGHLIGHTED_SHELVES', payload: result.matchingShelves });
+        dispatch({ type: 'SET_HIGHLIGHTED_SLOTS', payload: result.foundSlots });
       }
     }
   };

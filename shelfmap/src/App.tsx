@@ -8,87 +8,17 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
-import { Shield, Eye, RotateCcw } from 'lucide-react';
 import { AppProvider, useApp } from './store/AppContext';
 import { SearchBar } from './components/SearchBar';
 import { InventorySidebar } from './components/InventorySidebar';
-import { TopView, CELL_SIZE } from './components/TopView';
-import { FrontView } from './components/FrontView';
+import { TopView } from './components/TopView';
 import { QuantityDialog } from './components/QuantityDialog';
-import type { InventoryItem, Shelf } from './types';
+import { RoleToggle } from './components/layout/RoleToggle';
+import { ResetButton } from './components/layout/ResetButton';
+import { CollapsibleFrontView } from './components/layout/CollapsibleFrontView';
+import { CELL_SIZE } from './lib/constants';
+import type { InventoryItem } from './types';
 import './index.css';
-
-// Collapsible wrapper for FrontView - just shows/hides without expand bar
-function CollapsibleFrontView({
-  shelf,
-  collapsed,
-}: {
-  shelf: Shelf;
-  collapsed: boolean;
-}) {
-  if (collapsed) {
-    return null;
-  }
-
-  return (
-    <div className="h-full border-t border-gray-200" onClick={(e) => e.stopPropagation()}>
-      <FrontView shelf={shelf} />
-    </div>
-  );
-}
-
-function RoleToggle() {
-  const { state, dispatch } = useApp();
-
-  return (
-    <div className="flex items-center gap-2">
-      <div
-        className={`flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm ${
-          state.userRole === 'admin'
-            ? 'bg-blue-100 text-blue-700'
-            : 'bg-gray-100 text-gray-600'
-        }`}
-      >
-        {state.userRole === 'admin' ? (
-          <Shield className="h-4 w-4" />
-        ) : (
-          <Eye className="h-4 w-4" />
-        )}
-        <span className="font-medium capitalize">{state.userRole} Mode</span>
-      </div>
-      <button
-        onClick={() =>
-          dispatch({
-            type: 'SET_ROLE',
-            payload: state.userRole === 'admin' ? 'viewer' : 'admin',
-          })
-        }
-        className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50"
-      >
-        Switch
-      </button>
-    </div>
-  );
-}
-
-function ResetButton() {
-  const { resetDemo } = useApp();
-
-  return (
-    <button
-      onClick={() => {
-        if (confirm('Reset all data to demo state?')) {
-          resetDemo();
-        }
-      }}
-      className="flex items-center gap-1 rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50"
-    >
-      <RotateCcw className="h-4 w-4" />
-      Reset Demo
-    </button>
-  );
-}
-
 function AppContent() {
   const { state, dispatch } = useApp();
   const [activeItem, setActiveItem] = useState<InventoryItem | null>(null);
