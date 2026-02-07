@@ -72,7 +72,7 @@ function SlotCell({
           }
         }
       }}
-      className={`relative aspect-square rounded-lg border-2 p-0.5 transition-all ${
+      className={`relative h-20 rounded-lg border-2 p-0.5 transition-all ${
         isHighlighted
           ? 'animate-search-pulse border-red-500 bg-red-50 shadow-lg shadow-red-300 ring-4 ring-red-300'
           : slot.itemId
@@ -174,7 +174,7 @@ export function FrontView({ shelf }: FrontViewProps) {
                   </span>
                 </div>
                 <div
-                  className="grid gap-0.5"
+                  className="grid auto-rows-[5rem] gap-0.5"
                   style={{
                     gridTemplateColumns: `repeat(${shelf.width}, minmax(0, 1fr))`,
                   }}
