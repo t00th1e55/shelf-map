@@ -10,7 +10,7 @@ type Action =
   | { type: 'SET_QUICK_MOVE'; payload: boolean }
   | { type: 'SET_SEARCH'; payload: string }
   | { type: 'SET_HIGHLIGHTED_SHELVES'; payload: string[] }
-  | { type: 'SET_HIGHLIGHTED_SLOT'; payload: { shelfId: string; layerId: string; slotIndex: number } | null }
+  | { type: 'SET_HIGHLIGHTED_SLOTS'; payload: { shelfId: string; layerId: string; slotIndex: number }[] }
   | { type: 'ADD_SHELF'; payload: Shelf }
   | { type: 'UPDATE_SHELF'; payload: Shelf }
   | { type: 'DELETE_SHELF'; payload: string }
@@ -29,7 +29,7 @@ const defaultState: AppState = {
   quickMove: false,
   searchQuery: '',
   highlightedShelves: [],
-  highlightedSlot: null,
+  highlightedSlots: [],
 };
 
 function appReducer(state: AppState, action: Action): AppState {
@@ -48,8 +48,8 @@ function appReducer(state: AppState, action: Action): AppState {
       return { ...state, searchQuery: action.payload };
     case 'SET_HIGHLIGHTED_SHELVES':
       return { ...state, highlightedShelves: action.payload };
-    case 'SET_HIGHLIGHTED_SLOT':
-      return { ...state, highlightedSlot: action.payload };
+    case 'SET_HIGHLIGHTED_SLOTS':
+      return { ...state, highlightedSlots: action.payload };
     case 'ADD_SHELF':
       return { ...state, shelves: [...state.shelves, action.payload] };
     case 'UPDATE_SHELF': {
@@ -136,6 +136,18 @@ function appReducer(state: AppState, action: Action): AppState {
     }
     case 'MOVE_TO_SLOT': {
       const { shelfId, layerId, slotIndex, itemId, quantity } = action.payload;
+      
+      // Check if this item matches current search - if so, add new slot to highlights
+      const item = state.inventory.find((i) => i.id === itemId);
+      const isSearchMatch = item && 
+        state.searchQuery && 
+        item.name.toLowerCase() === state.searchQuery.toLowerCase();
+      
+      const newSlot = { shelfId, layerId, slotIndex };
+      const updatedHighlightedSlots = isSearchMatch
+        ? [...state.highlightedSlots.filter(h => !(h.shelfId === shelfId && h.layerId === layerId && h.slotIndex === slotIndex)), newSlot]
+        : state.highlightedSlots;
+      
       return {
         ...state,
         shelves: state.shelves.map((s) =>
@@ -156,6 +168,7 @@ function appReducer(state: AppState, action: Action): AppState {
               }
             : s
         ),
+        highlightedSlots: updatedHighlightedSlots,
       };
     }
     case 'REMOVE_FROM_SLOT': {

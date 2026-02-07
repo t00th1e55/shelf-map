@@ -181,10 +181,9 @@ export function FrontView({ shelf }: FrontViewProps) {
                 >
                   {layer.slots.map((slot, slotIdx) => {
                     const item = state.inventory.find((i) => i.id === slot.itemId);
-                    const isHighlighted =
-                      state.highlightedSlot?.shelfId === shelf.id &&
-                      state.highlightedSlot?.layerId === layer.id &&
-                      state.highlightedSlot?.slotIndex === slotIdx;
+                    const isHighlighted = state.highlightedSlots.some(
+                      (h) => h.shelfId === shelf.id && h.layerId === layer.id && h.slotIndex === slotIdx
+                    );
 
                     return (
                       <SlotCell

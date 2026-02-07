@@ -38,5 +38,5 @@ export interface AppState {
   quickMove: boolean;
   searchQuery: string;
   highlightedShelves: string[];
-  highlightedSlot: { shelfId: string; layerId: string; slotIndex: number } | null;
+  highlightedSlots: { shelfId: string; layerId: string; slotIndex: number }[];
 }

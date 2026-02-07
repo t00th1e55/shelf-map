@@ -53,7 +53,7 @@ export function SearchBar() {
   const handleSearch = (query: string) => {
     dispatch({ type: 'SET_SEARCH', payload: query });
     dispatch({ type: 'SET_HIGHLIGHTED_SHELVES', payload: [] });
-    dispatch({ type: 'SET_HIGHLIGHTED_SLOT', payload: null });
+    dispatch({ type: 'SET_HIGHLIGHTED_SLOTS', payload: [] });
 
     if (!query) return;
 
@@ -62,8 +62,8 @@ export function SearchBar() {
     );
 
     if (item) {
-      const matchingShelves: string[] = [];
-      let foundSlot: { shelfId: string; layerId: string; slotIndex: number } | null = null;
+      const matchingShelvesSet = new Set<string>();
+      const foundSlots: { shelfId: string; layerId: string; slotIndex: number }[] = [];
 
       for (const shelf of state.shelves) {
         const inPending = shelf.pendingItems.some((p) => p.itemId === item.id);
@@ -72,25 +72,26 @@ export function SearchBar() {
           for (let i = 0; i < layer.slots.length; i++) {
             const slot = layer.slots[i];
             if (slot.itemId === item.id) {
-              matchingShelves.push(shelf.id);
-              if (!foundSlot) {
-                foundSlot = { shelfId: shelf.id, layerId: layer.id, slotIndex: i };
-              }
+              matchingShelvesSet.add(shelf.id);
+              foundSlots.push({ shelfId: shelf.id, layerId: layer.id, slotIndex: i });
             }
           }
         }
 
-        if (inPending && !matchingShelves.includes(shelf.id)) {
-          matchingShelves.push(shelf.id);
+        if (inPending) {
+          matchingShelvesSet.add(shelf.id);
         }
       }
 
-      if (matchingShelves.length === 1 && foundSlot) {
-        dispatch({ type: 'SELECT_SHELF', payload: foundSlot.shelfId });
+      const matchingShelves = Array.from(matchingShelvesSet);
+
+      if (matchingShelves.length === 1 && foundSlots.length > 0) {
+        dispatch({ type: 'SELECT_SHELF', payload: foundSlots[0].shelfId });
         dispatch({ type: 'SET_HIGHLIGHTED_SHELVES', payload: matchingShelves });
-        dispatch({ type: 'SET_HIGHLIGHTED_SLOT', payload: foundSlot });
+        dispatch({ type: 'SET_HIGHLIGHTED_SLOTS', payload: foundSlots });
       } else if (matchingShelves.length > 0) {
         dispatch({ type: 'SET_HIGHLIGHTED_SHELVES', payload: matchingShelves });
+        dispatch({ type: 'SET_HIGHLIGHTED_SLOTS', payload: foundSlots });
       }
     }
   };
@@ -128,7 +129,7 @@ export function SearchBar() {
             onClick={() => {
               dispatch({ type: 'SET_SEARCH', payload: '' });
               dispatch({ type: 'SET_HIGHLIGHTED_SHELVES', payload: [] });
-              dispatch({ type: 'SET_HIGHLIGHTED_SLOT', payload: null });
+              dispatch({ type: 'SET_HIGHLIGHTED_SLOTS', payload: [] });
               inputRef.current?.focus();
             }}
             className="absolute right-2 rounded-full p-1 hover:bg-gray-100"
