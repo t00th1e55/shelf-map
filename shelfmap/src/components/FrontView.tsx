@@ -56,7 +56,7 @@ function SlotCell({
   const { isOver, setNodeRef } = useDroppable({
     id: `slot-${shelfId}-${layerId}-${slotIndex}`,
     data: { layerId, slotIndex },
-    disabled: state.userRole === 'viewer' || (slot.itemId !== null && slot.itemId !== ''),
+    disabled: state.userRole === 'viewer',
   });
 
   return (

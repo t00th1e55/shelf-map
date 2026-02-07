@@ -125,7 +125,11 @@ function appReducer(state: AppState, action: Action): AppState {
           s.id === shelfId
             ? {
                 ...s,
-                pendingItems: [...s.pendingItems, { itemId, quantity }],
+                pendingItems: s.pendingItems.some((p) => p.itemId === itemId)
+                  ? s.pendingItems.map((p) =>
+                      p.itemId === itemId ? { ...p, quantity: p.quantity + quantity } : p
+                    )
+                  : [...s.pendingItems, { itemId, quantity }],
               }
             : s
         ),
@@ -136,6 +140,12 @@ function appReducer(state: AppState, action: Action): AppState {
     }
     case 'MOVE_TO_SLOT': {
       const { shelfId, layerId, slotIndex, itemId, quantity } = action.payload;
+      
+      // Find the target slot to check if same item exists
+      const shelf = state.shelves.find((s) => s.id === shelfId);
+      const layer = shelf?.layersData.find((l) => l.id === layerId);
+      const targetSlot = layer?.slots[slotIndex];
+      const isSameItem = targetSlot?.itemId === itemId;
       
       // Check if this item matches current search - if so, add new slot to highlights
       const item = state.inventory.find((i) => i.id === itemId);
@@ -154,13 +164,23 @@ function appReducer(state: AppState, action: Action): AppState {
           s.id === shelfId
             ? {
                 ...s,
-                pendingItems: s.pendingItems.filter((p) => p.itemId !== itemId),
+                pendingItems: s.pendingItems.reduce((acc, p) => {
+                  if (p.itemId !== itemId) {
+                    acc.push(p);
+                  } else if (p.quantity > quantity) {
+                    acc.push({ ...p, quantity: p.quantity - quantity });
+                  }
+                  // If p.quantity <= quantity, don't add to acc (remove it)
+                  return acc;
+                }, [] as typeof s.pendingItems),
                 layersData: s.layersData.map((l) =>
                   l.id === layerId
                     ? {
                         ...l,
                         slots: l.slots.map((slot, idx) =>
-                          idx === slotIndex ? { itemId, quantity } : slot
+                          idx === slotIndex
+                            ? { itemId, quantity: isSameItem ? slot.quantity + quantity : quantity }
+                            : slot
                         ),
                       }
                     : l
